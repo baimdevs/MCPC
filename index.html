@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Topup Baimstore - MLBB & Custom Pay (KiPay)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">BS</span>
+        <div>
+          <h1>Topup Baimstore</h1>
+          <p>Mobile Legends • Integrasi KiPay QRIS</p>
+        </div>
+      </div>
+      <span class="status-pill">● Test Mode</span>
+    </div>
+  </header>
+
+  <main class="container layout">
+    <nav class="tabs card" aria-label="Menu Utama">
+      <button type="button" class="tab-btn active" data-tab="mlbb">Topup MLBB</button>
+      <button type="button" class="tab-btn" data-tab="custom">Custom Pay (Test)</button>
+      <button type="button" class="tab-btn" data-tab="history">Riwayat Test (<span id="historyCount">0</span>)</button>
+    </nav>
+
+    <!-- TAB 1: TOPUP MLBB -->
+    <div id="tab-mlbb" class="tab-panel active">
+      <section class="card hero-card">
+        <div class="hero-content">
+          <span class="tag">Promo Spesial</span>
+          <h2>Top Up Diamond MLBB Harga Bersaing</h2>
+          <p>Masukkan User ID & Zone ID, pilih nominal, bayar via QRIS KiPay. Nominal akhir otomatis termasuk kode unik.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-title"><span class="step-num">1</span> Masukkan Data Akun</div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="userId">User ID</label>
+            <input type="text" id="userId" placeholder="Contoh: 123456789" inputmode="numeric" />
+          </div>
+          <div class="field">
+            <label for="zoneId">Zone ID</label>
+            <input type="text" id="zoneId" placeholder="Contoh: 1234" inputmode="numeric" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="step-title"><span class="step-num">2</span> Pilih Nominal Diamond</div>
+        <div id="productGrid" class="product-grid"></div>
+      </section>
+
+      <section class="card">
+        <div class="step-title"><span class="step-num">3</span> Kode Promo (Opsional)</div>
+        <div class="promo-row">
+          <input type="text" id="promoInput" placeholder="Masukkan kode (cth: BAIMHEMAT)" />
+          <button type="button" id="applyPromoBtn" class="btn-secondary">Pakai</button>
+        </div>
+        <p id="promoMsg" class="promo-msg"></p>
+      </section>
+
+      <aside class="card summary-card">
+        <h3>Ringkasan Pesanan</h3>
+        <div class="summary-row"><span>Produk</span><strong id="sumProduct">Belum dipilih</strong></div>
+        <div class="summary-row"><span>Harga</span><strong id="sumBase">Rp0</strong></div>
+        <div class="summary-row"><span>Diskon Promo</span><strong id="sumDiscount" class="text-green">-Rp0</strong></div>
+        <div class="summary-divider"></div>
+        <div class="summary-row total-row"><span>Estimasi Bayar</span><strong id="sumTotal">Rp0</strong></div>
+        <button type="button" id="checkoutBtn" class="btn-primary">Buat QRIS Pembayaran</button>
+        <p id="formError" class="error-msg"></p>
+      </aside>
+    </div>
+
+    <!-- TAB 2: CUSTOM PAY (TEST) -->
+    <div id="tab-custom" class="tab-panel">
+      <section class="card">
+        <div class="step-title"><span class="step-num">⚡</span> Menu Custom Pay (Testing KiPay)</div>
+        <p class="hint" style="margin-top:0; margin-bottom:14px;">Buat transaksi QRIS dengan nominal bebas langsung ke API KiPay lewat Vercel Serverless Function.</p>
+        <div class="form-grid" style="grid-template-columns: 1fr;">
+          <div class="field">
+            <label for="customAmount">Nominal (Rp)</label>
+            <input type="number" id="customAmount" min="100" step="500" placeholder="Contoh: 10000" value="10000" />
+          </div>
+          <div class="preset-row">
+            <button type="button" class="btn-chip" data-amt="1000">1K</button>
+            <button type="button" class="btn-chip" data-amt="5000">5K</button>
+            <button type="button" class="btn-chip" data-amt="10000">10K</button>
+            <button type="button" class="btn-chip" data-amt="27000">27K</button>
+            <button type="button" class="btn-chip" data-amt="50000">50K</button>
+          </div>
+          <div class="field">
+            <label for="customNote">Catatan / Referensi Order (note)</label>
+            <input type="text" id="customNote" placeholder="Contoh: test_baimstore_01" />
+          </div>
+        </div>
+        <button type="button" id="customPayBtn" class="btn-primary">Generate QRIS Custom</button>
+        <p id="customError" class="error-msg"></p>
+      </section>
+    </div>
+
+    <!-- TAB 3: RIWAYAT TRANSAKSI (localStorage) -->
+    <div id="tab-history" class="tab-panel">
+      <section class="card">
+        <div class="history-head">
+          <div class="step-title" style="margin:0;"><span class="step-num">↺</span> Riwayat Transaksi Sementara</div>
+          <button type="button" id="clearHistoryBtn" class="btn-secondary btn-sm">Hapus Semua</button>
+        </div>
+        <p class="hint" style="margin-bottom:12px;">Data tersimpan sementara di browser (localStorage) agar tidak hilang saat refresh.</p>
+        <div id="historyList" class="history-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal Pembayaran QRIS -->
+  <div id="qrisModal" class="modal hidden" aria-hidden="true">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <button type="button" class="modal-close" id="closeModalBtn" aria-label="Tutup">×</button>
+      <div class="modal-header-row">
+        <h3 id="modalTitle">Pembayaran QRIS</h3>
+        <span id="modalStatusBadge" class="status-badge badge-pending">pending</span>
+      </div>
+      <p class="modal-sub">Scan QR di bawah sesuai <strong>Nominal Final</strong> (termasuk kode unik jika ada).</p>
+
+      <div class="order-info">
+        <div><span>TRX ID</span><strong id="modalTrxId">-</strong></div>
+        <div><span>Catatan</span><strong id="modalNote">-</strong></div>
+        <div><span>Nominal Awal</span><strong id="modalReqAmount">Rp0</strong></div>
+        <div><span>Kode Unik</span><strong id="modalUniqueCode">+0</strong></div>
+        <div><span>Total Final</span><strong id="modalAmount" class="text-accent">Rp0</strong></div>
+        <div><span>Kedaluwarsa</span><strong id="modalExpires">-</strong></div>
+      </div>
+
+      <div class="qr-wrap">
+        <img id="qrImage" src="" alt="QRIS KiPay" />
+        <p id="qrHint" class="qr-hint">Scan QR dengan Dana / OVO / GoPay / ShopeePay / Mobile Banking</p>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" id="checkStatusBtn" class="btn-secondary btn-block">Cek Status Sekarang</button>
+        <a id="waConfirmBtn" href="#" target="_blank" rel="noopener noreferrer" class="btn-whatsapp btn-block">Konfirmasi via WhatsApp</a>
+      </div>
+      <p id="modalMsg" class="modal-msg"></p>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>© 2026 Topup Baimstore • Vercel + KiPay API v1</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
